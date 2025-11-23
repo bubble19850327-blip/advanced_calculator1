@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>信貸行銷業務 | 進階業績計算機</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f3f4f6; }
+        /* 隱藏數字輸入框的箭頭 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .active-tier { background-color: #dbeafe; border-left: 4px solid #2563eb; }
+    </style>
+</head>
+<body class="p-4 md:p-8 text-gray-800">
+
+    <div class="max-w-lg mx-auto gap-6 flex flex-col">
+        
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden order-2 md:order-1">
+            <div class="bg-blue-700 p-5 text-center relative">
+                <h1 class="text-xl font-bold text-white">信貸獎金試算 (自動跳趴版)</h1>
+                <button onclick="toggleSettings()" class="absolute right-4 top-5 text-blue-200 hover:text-white text-sm">
+                    <i class="fas fa-cog"></i> 設定級距
+                </button>
+            </div>
+
+            <div class="p-6">
+                <form id="calcForm">
+                    <div class="mb-5">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">本月累積撥款 (業績)</label>
+                        <div class="relative">
+                            <input type="number" id="loanAmount" placeholder="輸入金額..." class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 text-2xl font-bold text-gray-800 outline-none transition-colors">
+                            <span class="absolute right-4 top-4 text-gray-400 font-medium">NT$</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 rounded-lg p-4 mb-5 border border-blue-100 flex justify-between items-center">
+                        <div>
+                            <p class="text-xs text-blue-600 font-bold uppercase">適用獎金係數</p>
+                            <p class="text-xs text-gray-500 mt-1">根據設定自動判斷</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="displayRate" class="text-3xl font-bold text-blue-700">0.0</span>
+                            <span class="text-blue-700 font-medium">%</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-gray-600 text-xs font-bold mb-1">手續費收入</label>
+                            <input type="number" id="handlingFee" placeholder="0" class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-gray-600 text-xs font-bold mb-1">手續費分潤 %</label>
+                            <input type="number" id="feeSplit" placeholder="0" class="w-full px-3 py-2 border rounded outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                </form>
+
+                <hr class="my-4 border-gray-200">
+
+                <div class="space-y-2">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">業績獎金</span>
+                        <span class="font-medium" id="resBaseBonus">$0</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">手續費獎金</span>
+                        <span class="font-medium" id="resFeeBonus">$0</span>
+                    </div>
+                    <div class="bg-gray-800 text-white rounded-lg p-4 mt-4 flex justify-between items-center shadow-md">
+                        <span class="text-gray-300 text-sm font-medium">預估總獎金</span>
+                        <span class="text-2xl font-bold text-yellow-400" id="resTotal">$0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="settingsPanel" class="hidden bg-white rounded-xl shadow-lg overflow-hidden order-1 md:order-2 border border-gray-200">
+            <div class="bg-gray-100 p-4 border-b flex justify-between items-center">
+                <h3 class="font-bold text-gray-700"><i class="fas fa-list-ol mr-2"></i>獎金級距規則設定</h3>
+                <button onclick="toggleSettings()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="p-4">
+                <p class="text-xs text-gray-500 mb-3 bg-yellow-50 p-2 rounded text-yellow-700">
+                    <i class="fas fa-info-circle"></i> 設定業績門檻與對應係數。系統會由高到低自動比對，符合最高門檻者生效 (全額跳趴)。
+                </p>
+                
+                <div id="tierList" class="space-y-2 mb-4 max-h-60 overflow-y-auto">
+                    </div>
+
+                <button onclick="addTier()" class="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 rounded-lg hover:border-blue-500 hover:text-blue-500 transition-colors font-medium text-sm">
+                    <i class="fas fa-plus"></i> 新增級距
+                </button>
+                
+                <div class="mt-4 pt-3 border-t flex justify-end">
+                    <button onclick="saveSettingsAndClose()" class="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 shadow-md">
+                        儲存設定
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 預設級距資料 (如果使用者第一次來)
+        const defaultTiers = [
+            { threshold: 0, rate: 1.0 },
+            { threshold: 500000, rate: 1.5 },
+            { threshold: 1000000, rate: 2.0 },
+            { threshold: 1500000, rate: 2.5 }
+        ];
+
+        let tiers = [];
+
+        // 初始化
+        window.onload = function() {
+            loadTiers();
+            renderTiers();
+            calculate(); // 初始計算
+        };
+
+        // 讀取儲存的設定
+        function loadTiers() {
+            const saved = localStorage.getItem('loanCalcTiers');
+            if (saved) {
+                tiers = JSON.parse(saved);
+            } else {
+                tiers = JSON.parse(JSON.stringify(defaultTiers));
+            }
+            // 確保排序 (由大到小)
+            tiers.sort((a, b) => b.threshold - a.threshold);
+        }
+
+        // 渲染設定列表
+        function renderTiers() {
+            const list = document.getElementById('tierList');
+            list.innerHTML = '';
+            
+            // 為了編輯方便，這裡渲染時不排序，或者按金額從小到大顯示比較直覺
+            // 但為了計算邏輯，內部我們是按大到小存。這裡顯示我們反轉一下讓視覺是 0 -> 高
+            const displayTiers = [...tiers].sort((a, b) => a.threshold - b.threshold);
+
+            displayTiers.forEach((tier, index) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-2 bg-gray-50 p-2 rounded group';
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <label class="text-xs text-gray-400 block">業績門檻 (>=)</label>
+                        <input type="number" value="${tier.threshold}" onchange="updateTierData(${index}, 'threshold', this.value)" class="w-full bg-transparent border-b border-gray-300 focus:border-blue-500 outline-none text-sm font-medium text-gray-700">
+                    </div>
+                    <div class="w-20">
+                        <label class="text-xs text-gray-400 block">係數 (%)</label>
+                        <input type="number" step="0.1" value="${tier.rate}" onchange="updateTierData(${index}, 'rate', this.value)" class="w-full bg-transparent border-b border-gray-300 focus:border-blue-500 outline-none text-sm font-bold text-blue-600 text-center">
+                    </div>
+                    <button onclick="removeTier(${index})" class="text-gray-300 hover:text-red-500 px-2 transition-colors">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // 更新暫存資料
+        function updateTierData(index, field, value) {
+            // 由於顯示時重新排序過，我們需要找到對應的原始 index 比較麻煩
+            // 簡單作法：直接讀取 DOM 的所有值重新建立陣列
+            // 這裡簡化：我們直接在 save 時從 DOM 抓取最新資料，這裡不做即時綁定
+        }
+
+        function addTier() {
+            // 在設定面板插入一個新的空白列
+            const list = document.getElementById('tierList');
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 bg-gray-50 p-2 rounded animate-pulse';
+            div.innerHTML = `
+                <div class="flex-1">
+                    <label class="text-xs text-gray-400 block">業績門檻 (>=)</label>
+                    <input type="number" placeholder="金額" class="tier-threshold w-full bg-transparent border-b border-gray-300 focus:border-blue-500 outline-none text-sm font-medium text-gray-700">
+                </div>
+                <div class="w-20">
+                    <label class="text-xs text-gray-400 block">係數 (%)</label>
+                    <input type="number" step="0.1" placeholder="%" class="tier-rate w-full bg-transparent border-b border-gray-300 focus:border-blue-500 outline-none text-sm font-bold text-blue-600 text-center">
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-gray-300 hover:text-red-500 px-2">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            `;
+            list.appendChild(div);
+        }
+
+        function removeTier(index) {
+            // 重新渲染會比較簡單
+            const displayTiers = [...tiers].sort((a, b) => a.threshold - b.threshold);
+            displayTiers.splice(index, 1);
+            tiers = displayTiers;
+            renderTiers();
+        }
+
+        // 儲存並關閉
+        function saveSettingsAndClose() {
+            // 從 DOM 抓取所有輸入值
+            const thresholdInputs = document.querySelectorAll('#tierList input[type="number"]:nth-of-type(1), .tier-threshold');
+            const rateInputs = document.querySelectorAll('#tierList input[type="number"]:nth-of-type(2), .tier-rate');
+            
+            let newTiers = [];
+            // 注意：這裡的選擇器邏輯需要精確對應 DOM 結構
+            // 較穩健的方法是遍歷每一行 div
+            const rows = document.getElementById('tierList').children;
+            for(let row of rows) {
+                const inputs = row.querySelectorAll('input');
+                if(inputs.length >= 2) {
+                    const t = parseFloat(inputs[0].value);
+                    const r = parseFloat(inputs[1].value);
+                    if (!isNaN(t) && !isNaN(r)) {
+                        newTiers.push({ threshold: t, rate: r });
+                    }
+                }
+            }
+
+            tiers = newTiers;
+            // 存入 LocalStorage
+            localStorage.setItem('loanCalcTiers', JSON.stringify(tiers));
+            
+            toggleSettings();
+            calculate(); // 重新計算
+            
+            // 視覺提示
+            const btn = document.querySelector('.fa-cog');
+            btn.classList.add('text-yellow-300');
+            setTimeout(() => btn.classList.remove('text-yellow-300'), 1000);
+        }
+
+        function toggleSettings() {
+            const panel = document.getElementById('settingsPanel');
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                renderTiers(); // 打開時重新渲染確保資料最新
+            }
+        }
+
+        // 主計算邏輯
+        const inputs = document.querySelectorAll('#calcForm input');
+        inputs.forEach(input => input.addEventListener('input', calculate));
+
+        function calculate() {
+            const amount = parseFloat(document.getElementById('loanAmount').value) || 0;
+            const fee = parseFloat(document.getElementById('handlingFee').value) || 0;
+            const feeSplit = parseFloat(document.getElementById('feeSplit').value) || 0;
+
+            // 1. 決定獎金係數 (跳趴邏輯：全額適用最高達標門檻)
+            // 先將級距由大到小排序
+            const sortedTiers = [...tiers].sort((a, b) => b.threshold - a.threshold);
+            
+            let appliedRate = 0;
+            
+            for (let tier of sortedTiers) {
+                if (amount >= tier.threshold) {
+                    appliedRate = tier.rate;
+                    break; // 找到符合的最高門檻就停止
+                }
+            }
+
+            // 更新 UI 顯示係數
+            document.getElementById('displayRate').textContent = appliedRate.toFixed(2);
+
+            // 2. 計算金額
+            const baseBonus = Math.round(amount * (appliedRate / 100));
+            const feeBonus = Math.round(fee * (feeSplit / 100));
+            const total = baseBonus + feeBonus;
+
+            // 3. 格式化輸出
+            const fmt = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 });
+            
+            document.getElementById('resBaseBonus').textContent = fmt.format(baseBonus);
+            document.getElementById('resFeeBonus').textContent = fmt.format(feeBonus);
+            document.getElementById('resTotal').textContent = fmt.format(total);
+        }
+    </script>
+</body>
+</html>
